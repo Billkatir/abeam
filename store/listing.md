@@ -8,7 +8,7 @@
 
 **Privacy policy:** https://github.com/Billkatir/abeam/blob/main/PRIVACY.md
 
-**Pictures:** `icon.png` (512x512), `feature.png` (1024x500). Still needed: at least 2 phone screenshots, without private content.
+**Pictures:** `icon.png` (512x512), `feature.png` (1024x500), `screenshot-1.png` and `screenshot-2.png` (1080x1920, example data).
 
 ## Full description
 
