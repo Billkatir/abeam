@@ -139,10 +139,16 @@ class MainActivity : Activity() {
             button("Get clipboard") { if (LinkService.instance?.send(msg("getclip")) != true) say("PC is not connected") }
             text("Text you copy on the PC arrives here by itself. To send from other apps, tap Share and pick Send to PC.", 14f, dim = true)
         } else card { text(if (prefs.awayOn) "It reconnects by itself when the PC is on and running Abeam." else "It reconnects by itself when both are on the same Wi-Fi and Abeam is running on the PC. To use it anywhere, turn on Connect away from home on the PC.", dim = true) }
-        button("Unpair") {
-            AlertDialog.Builder(this).setMessage("Unpair ${pc.name}?").setNegativeButton("Cancel", null)
-                .setPositiveButton("Unpair") { _, _ -> prefs.forget(); found = null; LinkService.instance?.restart(); refresh() }.show()
+        button("Settings") {
+            AlertDialog.Builder(this).setTitle("Settings").setItems(arrayOf("Unpair ${pc.name}")) { _, _ -> confirmUnpair(pc) }
+                .setNegativeButton("Close", null).show()
         }
+    }
+
+    private fun confirmUnpair(pc: Pc) {
+        AlertDialog.Builder(this).setMessage("Unpair ${pc.name}? You will have to pair again to use Abeam.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unpair") { _, _ -> prefs.forget(); found = null; LinkService.instance?.restart(); refresh() }.show()
     }
 
     private fun choosePc(wifi: Boolean) {

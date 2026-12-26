@@ -30,16 +30,21 @@ main.wide{max-width:none}
 .g button{position:relative;padding:0;border:0;border-radius:5px;aspect-ratio:1;overflow:hidden;background:var(--card)}
 .g img{width:100%;height:100%;object-fit:cover;display:block}
 .du{position:absolute;right:5px;bottom:5px;padding:0 6px;border-radius:5px;background:#000b;color:#fff;font-size:12px}
-dialog{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#000;color:#fff}
-dialog img,dialog video{width:100%;height:100%;object-fit:contain;display:block}
+#v{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#000;color:#fff}
+#v img,#v video{width:100%;height:100%;object-fit:contain;display:block}
 #vt{position:absolute;inset:0 0 auto;display:flex;gap:8px;align-items:center;padding:10px;background:linear-gradient(#000b,#0000)}
-#vd{flex:1;text-shadow:0 1px 3px #000}dialog button{background:#222c;color:#fff;border-color:#fff4}
+#vd{flex:1;text-shadow:0 1px 3px #000}#v button{background:#222c;color:#fff;border-color:#fff4}
 .ar{position:absolute;top:50%;translate:0 -50%;font-size:22px;padding:10px 14px}
-#aw{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;margin-top:28px}#aw input{width:18px;height:18px;accent-color:var(--go)}#aw small{grid-column:2;color:var(--dim)}
+#aw{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;margin:14px 0 22px}#aw input{width:18px;height:18px;accent-color:var(--go)}#aw small{grid-column:2;color:var(--dim)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#set{width:min(400px,calc(100vw - 36px));border:1px solid var(--line);border-radius:13px;padding:18px;background:var(--card);color:var(--ink)}
+#set::backdrop{background:#0009}#set h2{font-size:18px;margin:0}#set .top{display:flex;justify-content:space-between;align-items:center}
+#set .sec{border-top:1px solid var(--line);padding-top:14px}#set p{margin:0 0 10px}.bad{color:#c62f2f}
+@media(prefers-color-scheme:dark){.bad{color:#ff8a80}}
 footer{margin-top:auto;padding-top:28px}body.drag{outline:3px solid var(--go);outline-offset:-3px}
 </style>
 <main>
-<header><h1 id="name">Abeam</h1><div id="st" role="status"></div></header>
+<header><div><h1 id="name">Abeam</h1><div id="st" role="status"></div></div><button id="gear" hidden>⚙ Settings</button></header>
 <section id="pair" class="card" hidden></section>
 <div class="row" id="tools" hidden>
 <button id="file" class="go">Send files</button><button id="clip">Get clipboard</button><button id="ring">Ring phone</button>
@@ -48,9 +53,11 @@ footer{margin-top:auto;padding-top:28px}body.drag{outline:3px solid var(--go);ou
 <nav role="tablist" id="tabs" hidden><button role="tab" id="tn" aria-selected="true">Notifications</button><button role="tab" id="tp" aria-selected="false">Photos</button></nav>
 <div id="pn"><div id="bar" hidden><b>Notifications</b><button id="all" class="link">Dismiss all</button></div><section id="list"></section><div id="none" hidden>No notifications.<br>Drop files here to send them to your phone.</div></div>
 <div id="pp" hidden><p id="pm" class="dim" role="status"></p><div id="grid"></div></div>
-<label id="aw" hidden><input type="checkbox" id="ac"><span>Connect away from home</span><small id="as"></small></label>
-<footer class="row"><button id="re"></button><button id="un" hidden>Unpair</button></footer>
+<footer class="row"><button id="re" class="go">Pair a phone</button></footer>
 </main>
+<dialog id="set" aria-labelledby="seth"><div class="top"><h2 id="seth">Settings</h2><button class="x" id="setx" aria-label="Close">×</button></div>
+<label id="aw"><input type="checkbox" id="ac"><span>Connect away from home</span><small id="as"></small></label>
+<div class="sec"><p id="setp" class="dim"></p><div class="row"><button id="other">Pair another phone</button><button id="un" class="bad">Unpair</button></div></div></dialog>
 <dialog id="v" aria-label="Photo"><img id="vi" alt=""><video id="vv" controls hidden></video><div id="vt"><span id="vd"></span><button id="vs">Save to PC</button><button id="vx" aria-label="Close">×</button></div>
 <button class="ar" id="vp" style="left:10px" aria-label="Newer photo">‹</button><button class="ar" id="vn" style="right:10px" aria-label="Older photo">›</button></dialog>
 <script>
@@ -67,7 +74,10 @@ $('ring').onclick=async()=>{if(await post('ring?on='+(ringing?0:1))){ringing=!ri
 $('ac').onchange=()=>post('away?on='+($('ac').checked?1:0))
 $('all').onclick=async()=>{for(const k of [...cards.keys()])if(!await act({t:'dismiss',key:k}))return}
 $('re').onclick=()=>post('pair')
-$('un').onclick=()=>{if(confirm('Unpair this phone?'))post('unpair')}
+$('gear').onclick=()=>$('set').showModal();$('setx').onclick=()=>$('set').close()
+$('set').onclick=e=>{const r=$('set').getBoundingClientRect();if(e.target===$('set')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))$('set').close()}
+$('other').onclick=()=>{if(confirm('Pair another phone? It will replace '+$('name').textContent+'.')){$('set').close();show('n');post('pair')}}
+$('un').onclick=()=>{if(confirm('Unpair '+$('name').textContent+'? You will have to pair it again to use it.')){$('set').close();post('unpair')}}
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')})
 addEventListener('dragleave',()=>document.body.classList.remove('drag'))
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');files([...e.dataTransfer.files])})
@@ -117,8 +127,8 @@ function draw(s){
  $('st').className=s.connected?'on':'';$('st').textContent=s.connected?(s.remote?'Connected over the internet':'Connected')+(s.battery?` · ${s.battery}%${s.charging?' charging':''}`:''):s.phone?'Waiting for phone':'Not paired'
  $('tools').hidden=!s.phone;for(const b of $('tools').querySelectorAll('button'))b.disabled=!s.connected
  if(s.eventAt!==evAt){evAt=s.eventAt;if(Date.now()-s.eventAt<8000)say(s.event)}
- $('aw').hidden=!s.phone;$('ac').checked=s.away;$('as').textContent=s.away?s.awayState:'Opens a free Cloudflare tunnel from this PC. Your data stays encrypted between PC and phone.'
- $('bar').hidden=s.notifs.length<2;$('un').hidden=!s.phone;$('re').textContent=s.phone?'Pair another phone':'Pair a phone';$('re').hidden=s.pairing
+ $('gear').hidden=!s.phone;$('setp').textContent='Paired with '+s.phone;$('ac').checked=s.away;$('as').textContent=s.away?s.awayState:'Opens a free Cloudflare tunnel from this PC. Your data stays encrypted between PC and phone.'
+ $('bar').hidden=s.notifs.length<2;$('re').hidden=s.pairing||!!s.phone
  const k=s.pairing+s.pairCode;if(k!==pairKey){pairKey=k;const p=$('pair');p.hidden=!s.pairing&&!s.pairCode
   if(s.pairCode){const a=ok=>()=>{post(`answer?ok=${ok}&code=${s.pairCode}`);p.replaceChildren('Now confirm on the phone.')}
    p.replaceChildren(el('div',{textContent:`Does ${s.pairName} show this code?`}),el('div',{className:'code',textContent:s.pairCode}),el('div',{className:'row'},el('button',{className:'go',textContent:'Yes, pair',onclick:a(1)}),el('button',{textContent:'No',onclick:a(0)})))
