@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -23,6 +24,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -153,9 +157,11 @@ class MainActivity : Activity() {
 
     private fun choosePc(wifi: Boolean) {
         title("Pair your PC")
-        text("On the PC, open Abeam and click Pair a phone. Both must be on the same Wi-Fi.", dim = true)
-        if (!wifi) { card { text("Turn on Wi-Fi to continue.") }; return }
-        found?.forEach { p -> button(p.name, true) { pair(p) } }
+        text("On the PC, open Abeam and click Pair a phone. Then scan the code it shows.", dim = true)
+        button("Scan QR code", true) { scan() }
+        if (!wifi) return
+        text("Or pick a PC on this Wi-Fi", 15f, bold = true, dim = true).apply { setPadding(0, dp(18), 0, 0) }
+        found?.forEach { p -> button(p.name) { pair(p) } }
         if (searching) card { text("Searching…", dim = true) }
         else {
             if (found?.isEmpty() == true) card { text("No PC found. If Windows asks about the firewall, allow Abeam.") }
@@ -256,6 +262,57 @@ class MainActivity : Activity() {
         Thread {
             val r = try { discover(n, s.addresses(n)) } catch (e: Exception) { emptyList() }
             runOnUiThread { found = r; searching = false; refresh() }
+        }.start()
+    }
+
+    private fun scan() {
+        val o = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).enableAutoZoom().build()
+        GmsBarcodeScanning.getClient(this, o).startScan()
+            .addOnSuccessListener { b -> pairByCode(b.rawValue.orEmpty()) }
+            .addOnFailureListener { e ->
+                Log.i("Abeam", "scanner: $e")
+                say("The scanner isn't ready yet. Try again in a minute, or pick the PC from the list on the same Wi-Fi.")
+            }
+    }
+
+    /** The code holds the PC's fingerprint and a one-time key, so no digits to compare. */
+    private fun pairByCode(s: String) {
+        val u = Uri.parse(s)
+        fun q(k: String) = u.getQueryParameter(k).orEmpty()
+        if (u.scheme != "abeam" || u.host != "pair" || !Regex("[0-9a-f]{64}").matches(q("f"))) return say("That isn't an Abeam code")
+        val svc = LinkService.instance ?: return say("Allow notification access first")
+        val hosts = q("h").split(',').filter { Regex("[0-9.]{7,15}").matches(it) }
+        val pc = Pc(q("n").take(60), q("f"), hosts.firstOrNull().orEmpty(), q("p").toIntOrNull() ?: 0)
+        val tunnel = q("u")
+        pairingWith = pc
+        refresh()
+        Thread {
+            var err: String? = null
+            try {
+                var used = pc
+                var c: Conn? = null
+                svc.network?.let { n ->
+                    for (h in hosts) try { used = pc.copy(host = h); c = connectHere(n, used); break } catch (_: Exception) {}
+                }
+                val away = c == null
+                if (away) {
+                    if (tunnel.isEmpty()) throw Exception("Can't reach the PC. Wait until it says Works on any network, then scan again.")
+                    for (i in 1..4) try {
+                        c = Conn(tunnelSocket(svc.internet ?: throw Exception("No internet on the phone"), tunnel), pc)
+                        break
+                    } catch (e: Exception) { if (i == 4) throw Exception("Can't reach the PC. Try again in a moment."); Thread.sleep(2000) }
+                }
+                c!!.use {
+                    it.send(msg("pairqr", "id" to prefs.id, "name" to "${Build.MANUFACTURER} ${Build.MODEL}", "key" to q("k")))
+                    val r = it.read()
+                    if (r.getString("t") != "paired") throw Exception(r.optString("text").ifEmpty { "Pairing failed" })
+                    prefs.forget()
+                    if (away) { prefs.saveAway(tunnel, r.optLong("time")); prefs.setAwayOn(true) }
+                    prefs.save(used, r.getString("secret"))
+                }
+                svc.restart()
+            } catch (e: Exception) { err = e.message ?: "Pairing failed" }
+            runOnUiThread { pairingWith = null; err?.let(::say); refresh() }
         }.start()
     }
 

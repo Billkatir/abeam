@@ -41,6 +41,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:12p
 #set::backdrop{background:#0009}#set h2{font-size:18px;margin:0}#set .top{display:flex;justify-content:space-between;align-items:center}
 #set .sec{border-top:1px solid var(--line);padding-top:14px}#set p{margin:0 0 10px}.bad{color:#c62f2f}
 @media(prefers-color-scheme:dark){.bad{color:#ff8a80}}
+.qr{display:block;width:min(300px,100%);margin:12px 0;border-radius:8px;image-rendering:pixelated}
 footer{margin-top:auto;padding-top:28px}body.drag{outline:3px solid var(--go);outline-offset:-3px}
 </style>
 <main>
@@ -129,10 +130,12 @@ function draw(s){
  if(s.eventAt!==evAt){evAt=s.eventAt;if(Date.now()-s.eventAt<8000)say(s.event)}
  $('gear').hidden=!s.phone;$('setp').textContent='Paired with '+s.phone;$('ac').checked=s.away;$('as').textContent=s.away?s.awayState:'Opens a free Cloudflare tunnel from this PC. Your data stays encrypted between PC and phone.'
  $('bar').hidden=s.notifs.length<2;$('re').hidden=s.pairing||!!s.phone
- const k=s.pairing+s.pairCode;if(k!==pairKey){pairKey=k;const p=$('pair');p.hidden=!s.pairing&&!s.pairCode
+ const k=s.pairing+s.pairCode+s.qr;if(k!==pairKey){pairKey=k;const p=$('pair');p.hidden=!s.pairing&&!s.pairCode
   if(s.pairCode){const a=ok=>()=>{post(`answer?ok=${ok}&code=${s.pairCode}`);p.replaceChildren('Now confirm on the phone.')}
    p.replaceChildren(el('div',{textContent:`Does ${s.pairName} show this code?`}),el('div',{className:'code',textContent:s.pairCode}),el('div',{className:'row'},el('button',{className:'go',textContent:'Yes, pair',onclick:a(1)}),el('button',{textContent:'No',onclick:a(0)})))
-  }else p.replaceChildren(el('b',{textContent:'Ready to pair'}),el('div',{className:'dim',textContent:'Open Abeam on your phone, on the same Wi-Fi, and tap this PC.'}))}
+  }else p.replaceChildren(el('b',{textContent:'Scan this with Abeam on your phone'}),el('img',{className:'qr',src:'qr.png?v='+s.qr,alt:'QR code for pairing'}),
+   el('div',{className:'dim',textContent:s.anywhere?'Works on any network.':'Works on the same Wi-Fi. Getting ready for other networks…'}),
+   el('div',{className:'dim',textContent:'No camera? On the same Wi-Fi, tap this PC in the list on the phone.'}))}
  // Reuse unchanged cards so a half-typed reply survives updates.
  const next=new Map();for(const n of s.notifs){const j=JSON.stringify(n),o=cards.get(n.key);if(o&&o.j!==j){const t=o.c.querySelector('input')?.value,c=card(n),i=c.querySelector('input');if(i&&t)i.value=t;next.set(n.key,{j,c})}else next.set(n.key,o||{j,c:card(n)})}
  for(const[k,o]of cards)if(next.get(k)?.c!==o.c)o.c.remove()

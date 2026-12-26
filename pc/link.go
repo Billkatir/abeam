@@ -119,6 +119,7 @@ type Hub struct {
 	charging  bool
 	pairUntil time.Time
 	pair      *pairing
+	qrKey     string
 	files     map[string]outFile
 	lastEvent string
 	eventAt   time.Time
@@ -239,6 +240,10 @@ func (h *Hub) handle(c net.Conn, remote bool) {
 		h.doPair(c, m)
 		return
 	}
+	if m.T == "pairqr" {
+		h.pairQR(c, m, remote)
+		return
+	}
 	if !h.authed(m) {
 		writeMsg(c, Msg{T: "denied"})
 		return
@@ -311,14 +316,23 @@ func (h *Hub) doPair(c net.Conn, m Msg) {
 			return
 		}
 	}
-	phone := &Phone{ID: m.ID, Name: p.Name, Secret: randHex(32)}
+	h.finishPair(c, m.ID, p.Name)
+}
+
+func (h *Hub) finishPair(c net.Conn, id, name string) {
+	phone := &Phone{ID: id, Name: name, Secret: randHex(32)}
 	if err := h.store.setPhone(phone); err != nil {
 		h.event("Could not save the pairing: %v", err)
 		return
 	}
 	host, _ := os.Hostname()
-	writeMsg(c, Msg{T: "paired", Secret: phone.Secret, Name: host})
-	h.change(func() { h.pairUntil = time.Time{} })
+	writeMsg(c, Msg{T: "paired", Secret: phone.Secret, Name: host, Time: time.Now().Unix()})
+	h.change(func() {
+		h.pairUntil, h.qrKey = time.Time{}, ""
+		if h.cur != nil {
+			h.cur.c.Close() // the phone this one replaces
+		}
+	})
 	h.event("Paired with %s", phone.Name)
 	h.pokeAway()
 }

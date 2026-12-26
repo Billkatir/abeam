@@ -30,7 +30,7 @@ import (
 
 // Away from home the phone reaches this PC through a Cloudflare quick tunnel
 // that this PC opens itself. The usual pinned TLS runs inside it, so
-// Cloudflare only carries scrambled bytes, and pairing is never possible there.
+// Cloudflare only carries scrambled bytes. Pairing there needs the QR code.
 //
 // The tunnel's address changes. The phone learns it over the normal link, or
 // from an encrypted note on ntfy.sh that only the paired phone can read.
@@ -81,17 +81,25 @@ func (h *Hub) tellAway() {
 	h.mu.Lock()
 	u := h.awayURL
 	h.mu.Unlock()
-	if u != "" || !h.store.away() {
+	if on := h.store.away(); !on {
+		h.send(Msg{T: "away", Time: time.Now().Unix()})
+	} else if u != "" {
 		h.send(Msg{T: "away", Data: u, Time: time.Now().Unix()})
 	}
 }
 
-// runAway keeps a tunnel up while the switch is on and a phone is paired.
+// wantTunnel: while the switch is on and a phone is paired, or during pairing.
+func (h *Hub) wantTunnel() bool {
+	h.mu.Lock()
+	pairing := time.Now().Before(h.pairUntil)
+	h.mu.Unlock()
+	return pairing || h.store.away() && h.store.phone() != nil
+}
+
 func (h *Hub) runAway() {
 	wait := 15 * time.Second
 	for {
-		p := h.store.phone()
-		if !h.store.away() || p == nil {
+		if !h.wantTunnel() {
 			h.setAwayState("", "")
 			<-h.awayPoke
 			continue
@@ -99,25 +107,43 @@ func (h *Hub) runAway() {
 		h.setAwayState("", "Starting…")
 		ctx, stop := context.WithCancel(context.Background())
 		done := make(chan error, 1)
+		renew := make(chan struct{}, 1)
 		began := time.Now()
-		go func() { done <- h.tunnel(ctx, p.Secret) }()
-		select {
-		case <-h.awayPoke:
-			stop()
-			<-done
-		case err := <-done:
-			stop()
-			log.Print("tunnel: ", err)
-			h.setAwayState("", "Not reachable right now, trying again.")
-			if time.Since(began) > 10*time.Minute {
-				wait = 15 * time.Second
-			}
+		go func() { done <- h.tunnel(ctx, renew) }()
+		var err error
+		for running := true; running; {
 			select {
-			case <-time.After(wait):
 			case <-h.awayPoke:
+				if h.wantTunnel() {
+					// Keep the address: a phone that just paired is about to use it.
+					select {
+					case renew <- struct{}{}:
+					default:
+					}
+					h.tellAway()
+					continue
+				}
+				stop()
+				<-done
+				running = false
+			case err = <-done:
+				running = false
 			}
-			wait = min(wait*2, 10*time.Minute) // Cloudflare limits how often one may ask
 		}
+		stop()
+		if err == nil {
+			continue
+		}
+		log.Print("tunnel: ", err)
+		h.setAwayState("", "Not reachable right now, trying again.")
+		if time.Since(began) > 10*time.Minute {
+			wait = 15 * time.Second
+		}
+		select {
+		case <-time.After(wait):
+		case <-h.awayPoke:
+		}
+		wait = min(wait*2, 10*time.Minute) // Cloudflare limits how often one may ask
 	}
 }
 
@@ -158,7 +184,7 @@ func (h *Hub) awayHandler(path string) (http.Handler, error) {
 
 var tunnelAddr = regexp.MustCompile(`https://[a-z0-9-]+\.trycloudflare\.com`)
 
-func (h *Hub) tunnel(ctx context.Context, secret string) error {
+func (h *Hub) tunnel(ctx context.Context, renew <-chan struct{}) error {
 	path := "/" + randHex(16)
 	handler, err := h.awayHandler(path)
 	if err != nil {
@@ -238,7 +264,11 @@ func (h *Hub) tunnel(ctx context.Context, secret string) error {
 	url += path
 	h.setAwayState(url, "Ready")
 	post := func() {
-		if err := postNote(ctx, secret, url); err != nil && ctx.Err() == nil {
+		p := h.store.phone()
+		if p == nil || !h.store.away() {
+			return
+		}
+		if err := postNote(ctx, p.Secret, url); err != nil && ctx.Err() == nil {
 			log.Print("mailbox: ", err)
 		}
 	}
@@ -252,6 +282,8 @@ func (h *Hub) tunnel(ctx context.Context, secret string) error {
 			return errors.New("the tunnel program stopped")
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-renew:
+			post()
 		case <-check.C:
 			// After sleep or a long outage the address may be gone for good.
 			if err := reach(ctx, url); err != nil {

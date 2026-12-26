@@ -9,8 +9,8 @@ android {
         applicationId = "app.tether.link"
         minSdk = 29
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
     buildTypes {
         release {
@@ -25,3 +25,7 @@ android {
     }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+dependencies {
+    // Google's own scanner screen: reads a QR code without a camera permission.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+}

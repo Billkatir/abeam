@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,6 +25,8 @@ type uiState struct {
 	Battery   int    `json:"battery"`
 	Charging  bool   `json:"charging"`
 	Pairing   bool   `json:"pairing"`
+	QR        string `json:"qr"` // changes when the picture does
+	Anywhere  bool   `json:"anywhere"`
 	PairName  string `json:"pairName"`
 	PairCode  string `json:"pairCode"`
 	Event     string `json:"event"`
@@ -40,6 +44,10 @@ func (h *Hub) state() uiState {
 	defer h.mu.Unlock()
 	s := uiState{Connected: h.cur != nil, Battery: h.battery, Charging: h.charging,
 		Pairing: time.Now().Before(h.pairUntil), Event: h.lastEvent, EventAt: h.eventAt.UnixMilli(), PhotosVer: h.photosVer, Remote: h.cur != nil && h.cur.remote, Away: away, AwayState: h.awayState, Notifs: []Msg{}}
+	if t := h.qrText(); t != "" {
+		sum := sha256.Sum256([]byte(t))
+		s.QR, s.Anywhere = hex.EncodeToString(sum[:6]), h.awayURL != ""
+	}
 	if p != nil {
 		s.Phone = p.Name
 	}
@@ -54,8 +62,12 @@ func (h *Hub) state() uiState {
 }
 
 func (h *Hub) startPairing() {
-	h.change(func() { h.pairUntil = time.Now().Add(3 * time.Minute) })
-	time.AfterFunc(3*time.Minute+time.Second, func() { h.change(func() {}) })
+	h.change(func() { h.pairUntil, h.qrKey = time.Now().Add(pairFor), randHex(16) })
+	h.pokeAway() // the code should work from other networks too
+	time.AfterFunc(pairFor+time.Second, func() {
+		h.change(func() {})
+		h.pokeAway()
+	})
 }
 
 // syncClipboard sends text to the phone when it is copied here. Checking a
@@ -109,6 +121,7 @@ func (h *Hub) startUI() (string, error) {
 	})
 	mux.HandleFunc("GET "+root+"events", h.events)
 	h.photoRoutes(mux, root)
+	mux.HandleFunc("GET "+root+"qr.png", h.serveQR)
 	logo := appIcon()
 	mux.HandleFunc("GET "+root+"logo.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")

@@ -79,7 +79,8 @@ class LinkService : NotificationListenerService() {
     @Volatile private var conn: Conn? = null
     @Volatile var network: Network? = null
         private set
-    @Volatile private var internet: Network? = null
+    @Volatile var internet: Network? = null
+        private set
     private var lastMailbox = 0L
     private var lastLook = 0L
     private var kicked = false
