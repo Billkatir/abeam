@@ -155,6 +155,13 @@ class LinkService : NotificationListenerService() {
 
     fun restart() { conn?.close(); kick() }
 
+    /** Forgets the PC, and tells it if it is connected. */
+    fun unpair() {
+        val c = conn
+        prefs.forget()
+        try { out.execute { if (connected) try { c?.send(msg("unpaired")) } catch (_: IOException) {}; restart() } } catch (_: RejectedExecutionException) {}
+    }
+
     private fun pause(ms: Long) = synchronized(lock) {
         if (!kicked) lock.wait(ms) // 0 waits until kicked
         kicked = false
@@ -187,13 +194,18 @@ class LinkService : NotificationListenerService() {
                 if (running) Log.i(TAG, "link down: $e")
             } finally {
                 conn = null
-                if (connected) { connected = false; onChange?.invoke() }
+                if (connected) { connected = false; lostAt = SystemClock.elapsedRealtime(); onChange?.invoke() }
             }
             if (!running) break
             pause(wait)
-            wait = (wait * 2).coerceAtMost(if (network != null) 60_000 else 300_000)
+            wait = (wait * 2).coerceAtMost(if (eager()) 8_000 else if (network != null) 60_000 else 300_000)
         }
     }
+
+    @Volatile private var lostAt = 0L
+
+    /** Just lost, or the app is open: a restarted PC needs some seconds to leave its new address, so look often for a while. */
+    private fun eager() = onChange != null || lostAt != 0L && SystemClock.elapsedRealtime() - lostAt < 180_000
 
     /** Directly over Wi-Fi if possible, otherwise through the PC's tunnel. */
     private fun connect(pc: Pc): Conn {
@@ -218,7 +230,7 @@ class LinkService : NotificationListenerService() {
         if (prefs.away.isNotEmpty()) try { return away(out, pc) } catch (e: Exception) { problem = e }
         // The tunnel's address changes when the PC restarts; it leaves the new one for us.
         val t = SystemClock.elapsedRealtime()
-        if (lastMailbox == 0L || t - lastMailbox > 120_000) {
+        if (lastMailbox == 0L || t - lastMailbox > if (eager()) 6_000 else 120_000) {
             lastMailbox = t
             val n = readMailbox(out, prefs.secret ?: throw problem)
             if (n != null && n.time > prefs.awayTime && n.url != prefs.away) {
@@ -270,6 +282,12 @@ class LinkService : NotificationListenerService() {
         val key = m.optString("key")
         when (m.getString("t")) {
             "ping" -> { send(msg("pong")); lookHome() }
+            "unpaired" -> {
+                Log.i(TAG, "unpaired by the PC")
+                prefs.forget()
+                conn?.close()
+                onChange?.invoke()
+            }
             "away" -> {
                 val url = m.optString("data")
                 prefs.setAwayOn(url.isNotEmpty())

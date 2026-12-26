@@ -342,13 +342,14 @@ func (h *Hub) unpair() {
 		h.event("Could not unpair: %v", err)
 		return
 	}
+	h.send(Msg{T: "unpaired"}) // so the phone doesn't keep trying
 	h.change(func() {
 		if h.cur != nil {
 			h.cur.c.Close()
 		}
 	})
 	h.event("Phone unpaired")
-	h.pokeAway()
+	h.startPairing() // also keeps the tunnel, so the next code works at once
 }
 
 func (h *Hub) control(c net.Conn, remote bool) {
@@ -422,6 +423,8 @@ func (h *Hub) incoming(m Msg) {
 		h.onGone(m.Key)
 	case "photos":
 		h.change(func() { h.photosVer++ })
+	case "unpaired":
+		h.unpair()
 	case "status":
 		h.change(func() { h.battery, h.charging = m.Bat, m.On })
 	case "icon":

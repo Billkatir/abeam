@@ -147,7 +147,7 @@ class MainActivity : Activity() {
             text("Text you copy on the PC arrives here by itself. To send from other apps, tap Share and pick Send to PC.", 14f, dim = true)
         } else card { text(if (prefs.awayOn) "It reconnects by itself when the PC is on and running Abeam." else "It reconnects by itself when both are on the same Wi-Fi and Abeam is running on the PC. To use it anywhere, turn on Connect away from home on the PC.", dim = true) }
         button("Settings") {
-            AlertDialog.Builder(this).setTitle("Settings").setItems(arrayOf("Unpair ${pc.name}")) { _, _ -> confirmUnpair(pc) }
+            AlertDialog.Builder(this).setTitle("Settings").setItems(arrayOf("Scan a new code", "Unpair ${pc.name}")) { _, i -> if (i == 0) scan() else confirmUnpair(pc) }
                 .setNegativeButton("Close", null).show()
         }
     }
@@ -155,7 +155,7 @@ class MainActivity : Activity() {
     private fun confirmUnpair(pc: Pc) {
         AlertDialog.Builder(this).setMessage("Unpair ${pc.name}? You will have to pair again to use Abeam.")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Unpair") { _, _ -> prefs.forget(); found = null; LinkService.instance?.restart(); refresh() }.show()
+            .setPositiveButton("Unpair") { _, _ -> found = null; LinkService.instance?.unpair() ?: prefs.forget(); refresh() }.show()
     }
 
     private fun choosePc(wifi: Boolean) {
@@ -310,11 +310,11 @@ class MainActivity : Activity() {
                 }
                 val away = c == null
                 if (away) {
-                    if (tunnel.isEmpty()) throw Exception("Can't reach the PC. Wait until it says Works on any network, then scan again.")
+                    if (tunnel.isEmpty()) throw Exception("This code only works on the PC's Wi-Fi. Connect to that Wi-Fi, or wait until the PC says Works on any network, then scan again.")
                     for (i in 1..4) try {
                         c = Conn(tunnelSocket(svc.internet ?: throw Exception("No internet on the phone"), tunnel), pc)
                         break
-                    } catch (e: Exception) { if (i == 4) throw Exception("Can't reach the PC. Try again in a moment."); Thread.sleep(2000) }
+                    } catch (e: Exception) { Log.i("Abeam", "pairing over the tunnel, try $i: ${e.javaClass.simpleName}"); if (i == 4) throw Exception("Can't reach the PC. Try again in a moment."); Thread.sleep(2000) }
                 }
                 c!!.use {
                     it.send(msg("pairqr", "id" to prefs.id, "name" to "${Build.MANUFACTURER} ${Build.MODEL}", "key" to q("k")))
@@ -326,7 +326,11 @@ class MainActivity : Activity() {
                 }
                 svc.restart()
             } catch (e: Exception) { err = e.message ?: "Pairing failed" }
-            runOnUiThread { pairingWith = null; err?.let(::say); refresh() }
+            runOnUiThread {
+                pairingWith = null
+                refresh()
+                if (err != null && !isDestroyed) AlertDialog.Builder(this).setTitle("Not paired").setMessage(err).setPositiveButton("OK", null).show()
+            }
         }.start()
     }
 

@@ -63,7 +63,7 @@ footer{margin-top:auto;padding-top:28px}body.drag{outline:3px solid var(--go);ou
 <button class="ar" id="vp" style="left:10px" aria-label="Newer photo">‹</button><button class="ar" id="vn" style="right:10px" aria-label="Older photo">›</button></dialog>
 <script>
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
-let ringing=false,evT=0,evAt=0,cards=new Map(),pairKey=''
+let ringing=false,evT=0,evAt=0,cards=new Map(),pairKey='',waitFrom=0,last
 async function post(p,body){try{const r=await fetch(p,{method:'POST',body});if(!r.ok)throw Error((await r.text()).trim());return true}catch(e){say(e instanceof TypeError?'Abeam is not running on this PC.':e.message);return false}}
 function say(t){$('ev').textContent=t;clearTimeout(evT);evT=setTimeout(()=>$('ev').textContent='',8000)}
 const act=m=>post('msg',JSON.stringify(m))
@@ -121,6 +121,7 @@ $('v').onclose=()=>{stop();$('vi').removeAttribute('src')}
 $('v').onkeydown=e=>{if(e.target===$('vv'))return;if(e.key==='ArrowLeft')view(at-1);else if(e.key==='ArrowRight')view(at+1)}
 $('vs').onclick=async()=>{const p=photos[at];$('vs').disabled=true;$('vs').textContent='Saving…';const ok=await post('save?id='+p.id);if(photos[at]===p){$('vs').textContent=ok?'Saved':'Failed, try again';$('vs').disabled=ok}}
 function draw(s){
+ last=s
  online=s.connected;want=s.photosVer;$('tabs').hidden=!s.phone;if(!s.phone){photos=[];tiles.clear();$('grid').replaceChildren();if(tab==='p')show('n')}
  if(!online&&!photos.length)$('pm').textContent='Waiting for the phone.'
  loadPhotos()
@@ -130,11 +131,15 @@ function draw(s){
  if(s.eventAt!==evAt){evAt=s.eventAt;if(Date.now()-s.eventAt<8000)say(s.event)}
  $('gear').hidden=!s.phone;$('setp').textContent='Paired with '+s.phone;$('ac').checked=s.away;$('as').textContent=s.away?s.awayState:'Opens a free Cloudflare tunnel from this PC. Your data stays encrypted between PC and phone.'
  $('bar').hidden=s.notifs.length<2;$('re').hidden=s.pairing||!!s.phone
- const k=s.pairing+s.pairCode+s.qr;if(k!==pairKey){pairKey=k;const p=$('pair');p.hidden=!s.pairing&&!s.pairCode
+ const wait=s.pairing&&!s.pairCode&&!s.anywhere&&(!s.awayState||s.awayState.startsWith('Starting'))
+ if(!wait)waitFrom=0;else if(!waitFrom){waitFrom=Date.now();setTimeout(()=>last&&draw(last),20500)}
+ const hold=wait&&Date.now()-waitFrom<20000 // a code shown before the tunnel is up fails on other networks
+ const k=s.pairing+s.pairCode+s.qr+hold;if(k!==pairKey){pairKey=k;const p=$('pair');p.hidden=!s.pairing&&!s.pairCode
   if(s.pairCode){const a=ok=>()=>{post(`answer?ok=${ok}&code=${s.pairCode}`);p.replaceChildren('Now confirm on the phone.')}
    p.replaceChildren(el('div',{textContent:`Does ${s.pairName} show this code?`}),el('div',{className:'code',textContent:s.pairCode}),el('div',{className:'row'},el('button',{className:'go',textContent:'Yes, pair',onclick:a(1)}),el('button',{textContent:'No',onclick:a(0)})))
-  }else p.replaceChildren(el('b',{textContent:'Scan this with Abeam on your phone'}),el('img',{className:'qr',src:'qr.png?v='+s.qr,alt:'QR code for pairing'}),
-   el('div',{className:'dim',textContent:s.anywhere?'Works on any network.':'Works on the same Wi-Fi. Getting ready for other networks…'}),
+  }else if(hold)p.replaceChildren(el('b',{textContent:'Preparing your code…'}),el('div',{className:'dim',textContent:'This takes a few seconds.'}))
+  else p.replaceChildren(el('b',{textContent:'Scan this with Abeam on your phone'}),el('img',{className:'qr',src:'qr.png?v='+s.qr,alt:'QR code for pairing'}),
+   el('div',{className:'dim',textContent:s.anywhere?'Works on any network.':'Works only on the same Wi-Fi right now.'}),
    el('div',{className:'dim',textContent:'No camera? On the same Wi-Fi, tap this PC in the list on the phone.'}))}
  // Reuse unchanged cards so a half-typed reply survives updates.
  const next=new Map();for(const n of s.notifs){const j=JSON.stringify(n),o=cards.get(n.key);if(o&&o.j!==j){const t=o.c.querySelector('input')?.value,c=card(n),i=c.querySelector('input');if(i&&t)i.value=t;next.set(n.key,{j,c})}else next.set(n.key,o||{j,c:card(n)})}

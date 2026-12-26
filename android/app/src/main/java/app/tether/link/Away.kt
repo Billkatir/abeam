@@ -2,6 +2,7 @@ package app.tether.link
 
 import android.net.Network
 import android.util.Base64
+import android.util.Log
 import org.json.JSONObject
 import java.io.DataInputStream
 import java.io.EOFException
@@ -13,6 +14,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URL
+import java.net.UnknownHostException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -29,7 +31,7 @@ fun tunnelSocket(network: Network, address: String): Socket {
     if (u.protocol != "https") throw IOException("bad address")
     val raw = network.socketFactory.createSocket()
     try {
-        raw.connect(InetSocketAddress(network.getByName(u.host), 443), 8000)
+        raw.connect(InetSocketAddress(lookUp(network, u.host), 443), 8000)
         raw.tcpNoDelay = true
         raw.soTimeout = 15000
         val tls = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, u.host, 443, true) as SSLSocket
@@ -106,6 +108,23 @@ fun tunnelSocket(network: Network, address: String): Socket {
         raw.close()
         throw e
     }
+}
+
+/** The address is new each time, and the network's own DNS may not know it yet. Then ask Cloudflare, which runs it. */
+private fun lookUp(network: Network, host: String): InetAddress = try {
+    network.getByName(host)
+} catch (e: UnknownHostException) {
+    Log.i("Abeam", "tunnel name unknown here, asking Cloudflare")
+    val c = network.openConnection(URL("https://1.1.1.1/dns-query?type=A&name=$host")) as HttpURLConnection
+    try {
+        c.connectTimeout = 5000
+        c.readTimeout = 5000
+        c.setRequestProperty("Accept", "application/dns-json")
+        val a = JSONObject(c.inputStream.use { String(it.readBytes()) }).optJSONArray("Answer") ?: throw e
+        val ip = (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optInt("type") == 1 }?.optString("data") ?: throw e
+        if (!Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}").matches(ip)) throw e
+        InetAddress.getByName(ip)
+    } finally { c.disconnect() }
 }
 
 private fun line(i: InputStream): String {

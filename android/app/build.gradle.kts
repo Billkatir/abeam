@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.billkatir.abeam"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.10"
+        versionCode = 13
+        versionName = "0.13"
     }
     signingConfigs {
         if (signing?.getProperty("storeFile") != null) create("release") {

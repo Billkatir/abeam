@@ -73,3 +73,38 @@ func TestPairByQR(t *testing.T) {
 		t.Fatalf("got %+v", r)
 	}
 }
+
+func TestUnpairFromEitherSide(t *testing.T) {
+	h, dial := start(t)
+	pair := func() net.Conn {
+		h.mu.Lock()
+		k := h.qrKey
+		h.mu.Unlock()
+		r := ask(t, dial(), Msg{T: "pairqr", ID: "p1", Name: "Test", Key: k})
+		if r.T != "paired" {
+			t.Fatalf("got %+v", r)
+		}
+		c := dial()
+		if r := ask(t, c, Msg{T: "hello", ID: "p1", Secret: r.Secret}); r.T != "ok" {
+			t.Fatalf("got %+v", r)
+		}
+		return c
+	}
+	h.startPairing()
+	c := pair()
+	h.unpair()
+	if r := next(t, c); r.T != "unpaired" {
+		t.Fatalf("got %+v", r)
+	}
+	c = pair() // unpairing leaves a fresh code ready
+	if err := writeMsg(c, Msg{T: "unpaired"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; h.store.phone() != nil; i++ {
+		if i > 100 {
+			t.Fatal("the PC kept the phone")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	pair()
+}

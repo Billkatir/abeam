@@ -23,7 +23,7 @@ Unpairing removes the phone's pairing key. Uninstalling removes the rest of the 
 
 ## Other services
 
-- **Connect away from home** is off unless you turn it on, or pair by QR code from another network. The PC then opens a tunnel through **Cloudflare**, which carries encrypted data and can see IP addresses and the amount of traffic, but not the content. The tunnel also runs while the PC shows a pairing code. The tunnel's address is left on **ntfy.sh**, encrypted so only your phone can read it, for about 12 hours at a time. ntfy.sh can see IP addresses.
+- **Connect away from home** is off unless you turn it on, or pair by QR code from another network. The PC then opens a tunnel through **Cloudflare**, which carries encrypted data and can see IP addresses and the amount of traffic, but not the content. The tunnel also runs while the PC shows a pairing code. If the phone's network can't look up the tunnel's address, the phone asks Cloudflare's DNS service. The tunnel's address is left on **ntfy.sh**, encrypted so only your phone can read it, for about 12 hours at a time. ntfy.sh can see IP addresses.
 - **QR scanning** uses Google's ML Kit scanner in **Google Play services**. The picture is processed on the phone. ML Kit sends Google device information (such as manufacturer, model and Android version), app information, identifiers, and performance and usage data, for diagnostics and usage analytics. See [Google's description](https://developers.google.com/ml-kit/android-data-disclosure) and [privacy policy](https://policies.google.com/privacy).
 
 ## Children

@@ -28,7 +28,7 @@ fun setupSteps(c: Context): List<Step> {
     val list = mutableListOf(
         Step(
             "notifications", "Notification access",
-            "Shows this phone's notifications on your PC, and lets you reply from there. They include message text, and go encrypted over your Wi-Fi only to the PC you pair. Nothing goes to a server.",
+            "Shows this phone's notifications on your PC, and lets you reply from there. They include message text, and go only to the PC you pair, encrypted all the way.",
             "Allow", "Still off. Find Abeam in the list and turn it on. If the switch is greyed out, open Abeam's App info, tap the ⋮ menu and choose Allow restricted settings.",
             open = listOfNotNull(
                 if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)

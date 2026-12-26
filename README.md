@@ -55,9 +55,16 @@ If Android greys out notification access after installing the APK yourself, open
 
 No account and no server of ours; the developer receives nothing. Google's QR scanner component reports usage data to Google. See the [privacy policy](PRIVACY.md).
 
+## What it runs on
+
+- **PC:** Windows 10 or 11, 64-bit. The window uses Microsoft Edge, which comes with Windows; without it, your default browser opens instead. No Mac or Linux.
+- **Phone:** Android 10 or newer. No iPhone.
+- Phones without Google Play services can't scan the QR code. Pair on the same Wi-Fi with the 6 digits instead.
+- Some networks, such as offices and hotels, stop devices from seeing each other or block tunnels.
+
 ## Status
 
-Early. Tested on one phone (Android 14, HyperOS) and Windows 10.
+Early. So far tested on one phone (Xiaomi, Android 14, HyperOS) and one PC (Windows 10). If something fails on yours, please [open an issue](https://github.com/Billkatir/abeam/issues).
 
 ## Licence
 

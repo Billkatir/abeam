@@ -261,6 +261,10 @@ func (h *Hub) tunnel(ctx context.Context, renew <-chan struct{}) error {
 			return errors.New("no tunnel within 45 seconds")
 		}
 	}
+	waitForName(ctx, strings.TrimPrefix(url, "https://"))
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	url += path
 	h.setAwayState(url, "Ready")
 	post := func() {
@@ -317,6 +321,39 @@ func reach(ctx context.Context, url string) error {
 		return errors.New(r.Status)
 	}
 	return nil
+}
+
+// waitForName returns once the new address is in the DNS. A phone that asks too
+// early remembers "no such name" for a minute. It asks the zone's own servers,
+// so that asking early here doesn't make a shared resolver remember that either.
+func waitForName(ctx context.Context, host string) {
+	ctx, stop := context.WithTimeout(ctx, 30*time.Second) // some networks block this; then go on
+	defer stop()
+	_, zone, _ := strings.Cut(host, ".")
+	ns, err := net.DefaultResolver.LookupNS(ctx, zone)
+	if err != nil || len(ns) == 0 {
+		log.Print("tunnel name check skipped: ", err)
+		return
+	}
+	n := 0
+	r := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		n++
+		var d net.Dialer
+		return d.DialContext(ctx, network, net.JoinHostPort(strings.TrimSuffix(ns[n%len(ns)].Host, "."), "53"))
+	}}
+	began := time.Now()
+	for {
+		if a, err := r.LookupIP(ctx, "ip4", host+"."); err == nil && len(a) > 0 {
+			log.Printf("tunnel name ready after %.1f s", time.Since(began).Seconds())
+			return
+		}
+		select {
+		case <-ctx.Done():
+			log.Print("tunnel name not confirmed, going on")
+			return
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func postNote(ctx context.Context, secret, url string) error {
