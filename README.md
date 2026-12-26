@@ -9,6 +9,15 @@ Your Android phone on your Windows PC. Two small apps, no account, no server.
 - Ring the phone, see its battery
 - Reconnects by itself, on Wi-Fi or, if you turn it on, from anywhere
 
+## Download
+
+Get both from the newest version on the [releases page](https://github.com/Billkatir/abeam/releases):
+
+1. **PC** (Windows 10 or 11): download `Abeam.exe` and run it. There is nothing to install. The file isn't code-signed, so Windows may warn you: choose **More info**, then **Run anyway**.
+2. **Phone** (Android 10 or newer): download `Abeam.apk` on the phone and open it.
+
+Then follow [First use](#first-use).
+
 ## How it works
 
 `pc/` is one Go program that sits in the tray. `android/` is a small Kotlin app without UI libraries. Its connection lives in Android's notification listener, which the system keeps running, so there is no permanent notification.
@@ -34,16 +43,22 @@ Phone, with JDK 17 or newer and the Android SDK (set `ANDROID_HOME` or `android/
 
 ## First use
 
-1. Start `abeam.exe`. If Windows asks about the firewall, allow private networks.
+1. Start Abeam on the PC. If Windows asks about the firewall, allow private networks.
 2. Open Abeam on the phone and allow each step it shows.
 3. Click **Pair a phone** on the PC, tap **Scan QR code** on the phone.
 
 Some phones (Xiaomi and others) close background apps. Turn on Autostart, and lock Abeam in the recent apps screen.
 
+If Android greys out notification access after installing the APK yourself, open Abeam's App info, tap the ⋮ menu and choose **Allow restricted settings**.
+
+## Privacy
+
+No account and no server of ours; the developer receives nothing. Google's QR scanner component reports usage data to Google. See the [privacy policy](PRIVACY.md).
+
 ## Status
 
 Early. Tested on one phone (Android 14, HyperOS) and Windows 10.
 
-## Third-party code
+## Licence
 
-Includes [cloudflared](https://github.com/cloudflare/cloudflared) (Apache 2.0), [coder/websocket](https://github.com/coder/websocket), [fyne.io/systray](https://github.com/fyne-io/systray) [rsc.io/qr](https://github.com/rsc/qr) and [go-toast](https://git.sr.ht/~jackmordaunt/go-toast), under their own licences. Not affiliated with Cloudflare, Google or Microsoft.
+[MIT](LICENSE). Includes [cloudflared](https://github.com/cloudflare/cloudflared) (Apache 2.0), [coder/websocket](https://github.com/coder/websocket), [fyne.io/systray](https://github.com/fyne-io/systray) [rsc.io/qr](https://github.com/rsc/qr) and [go-toast](https://git.sr.ht/~jackmordaunt/go-toast), under their own licences, listed in `THIRD_PARTY_LICENSES.txt` with each release. Not affiliated with Cloudflare, Google or Microsoft.

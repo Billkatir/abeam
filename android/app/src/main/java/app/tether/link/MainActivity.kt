@@ -30,6 +30,8 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
+private const val PC_APP = "https://github.com/Billkatir/abeam/releases"
+
 class MainActivity : Activity() {
     private lateinit var box: LinearLayout
     private lateinit var prefs: Prefs
@@ -111,6 +113,7 @@ class MainActivity : Activity() {
                 text(if (left.size == 1) "Last step" else "${left.size} steps left", dim = true)
                 step(left[0])
                 left.drop(1).forEach { s -> card { text(s.title, dim = true) }.alpha = .6f }
+                getPcApp()
             }
             else -> choosePc(net != null)
         }
@@ -159,6 +162,7 @@ class MainActivity : Activity() {
         title("Pair your PC")
         text("On the PC, open Abeam and click Pair a phone. Then scan the code it shows.", dim = true)
         button("Scan QR code", true) { scan() }
+        getPcApp()
         if (!wifi) return
         text("Or pick a PC on this Wi-Fi", 15f, bold = true, dim = true).apply { setPadding(0, dp(18), 0, 0) }
         found?.forEach { p -> button(p.name) { pair(p) } }
@@ -166,6 +170,16 @@ class MainActivity : Activity() {
         else {
             if (found?.isEmpty() == true) card { text("No PC found. If Windows asks about the firewall, allow Abeam.") }
             button("Search again") { search() }
+        }
+    }
+
+    /** Without the PC app this one does nothing, so say where it is. */
+    private fun getPcApp() = card {
+        text("Abeam needs its free app on your Windows PC", 17f, bold = true)
+        text("On the PC, open this address, download Abeam.exe and run it:", dim = true)
+        text(PC_APP.removePrefix("https://"), bold = true).apply { setTextIsSelectable(true) }
+        button("Send the link to myself") {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, PC_APP), null))
         }
     }
 

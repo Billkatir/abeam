@@ -1,19 +1,34 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+// The signing key lives outside the project; local.properties says where.
+fun props(f: File) = Properties().apply { if (f.exists()) f.inputStream().use { load(it) } }
+val signing = props(rootProject.file("local.properties")).getProperty("abeam.signing")?.let { props(File(it)) }
+
 android {
     namespace = "app.tether.link"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.tether.link"
+        applicationId = "io.github.billkatir.abeam"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9"
+        versionCode = 10
+        versionName = "0.10"
+    }
+    signingConfigs {
+        if (signing?.getProperty("storeFile") != null) create("release") {
+            storeFile = File(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("password")
+            keyAlias = "abeam"
+            keyPassword = signing.getProperty("password")
+        }
     }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
