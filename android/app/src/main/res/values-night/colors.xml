@@ -1,0 +1,10 @@
+<resources>
+    <color name="bg">#101413</color>
+    <color name="card">#1A201E</color>
+    <color name="line">#2B3431</color>
+    <color name="ink">#EDF1EF</color>
+    <color name="dim">#9CA8A3</color>
+    <color name="go">#3DD68C</color>
+    <color name="on_go">#06140D</color>
+    <color name="warn">#FFB070</color>
+</resources>
